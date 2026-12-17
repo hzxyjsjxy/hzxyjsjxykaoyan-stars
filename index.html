@@ -183,12 +183,30 @@
   }
   .sheet p.sign{text-align:right;margin-top:4.5%;margin-bottom:0;line-height:1.85}
 
+  /* 底部入口：会呼吸的金边小按钮，一眼看得出可以点 */
   .enter{
-    margin-top:6%;
-    font-size:clamp(8.5px,2.6cqw,14px);letter-spacing:.32em;
-    color:rgba(255,228,176,.85);
-    animation:breathe2 3s ease-in-out infinite;
+    margin-top:7%;
+    align-self:center;
+    display:inline-flex;align-items:center;justify-content:center;gap:.45em;
+    padding:.6em 1.2em .6em 1.35em;
+    border:1px solid rgba(255,214,140,.6);
+    border-radius:999px;
+    background:linear-gradient(180deg,rgba(130,10,17,.6),rgba(52,2,7,.62));
+    font-size:clamp(9px,2.85cqw,15.5px);letter-spacing:.3em;font-weight:600;
+    color:#ffe9b8;
+    text-shadow:0 1px 6px rgba(60,0,0,.85);
+    animation:enterPulse 2.6s ease-in-out infinite;
+    white-space:nowrap;
   }
+  .enter .chev{
+    font-style:normal;font-size:1.3em;letter-spacing:0;line-height:1;
+    color:#ffd479;animation:chev 1.5s ease-in-out infinite;
+  }
+  @keyframes enterPulse{
+    0%,100%{box-shadow:0 0 0 0 rgba(255,190,90,.3);border-color:rgba(255,214,140,.5);opacity:.88}
+    50%{box-shadow:0 0 22px 3px rgba(255,180,80,.45);border-color:rgba(255,238,186,.98);opacity:1}
+  }
+  @keyframes chev{0%,100%{transform:translateX(0);opacity:.6}50%{transform:translateX(4px);opacity:1}}
   @keyframes breathe2{0%,100%{opacity:.5}50%{opacity:1}}
 
   /* 老浏览器兜底：没有容器查询就按视口算 */
@@ -264,7 +282,7 @@
     <p>愿你此去，笔下有神，心中有光；愿你合上笔盖的那一刻，有侠客收剑入鞘的骄傲。</p>
     <p class="sign">计算机学院全体师生<br>祝你们旗开得胜，金榜题名！<br>我们在春天等你们的好消息。</p>
     <div class="stamp"><b>计算机学院</b><i>2026 · 冬</i></div>
-    <div class="enter">点击任意处 · 走进星空</div>
+    <div class="enter">点击任意处 · 走进星空<i class="chev">›</i></div>
   </div>
   </div>
 </div>
