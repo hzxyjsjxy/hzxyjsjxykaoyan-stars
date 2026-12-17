@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>以梦为马 · 一战成硕</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    background:#6d050c radial-gradient(130% 95% at 50% 46%,#9c0a10 0%,#8b0810 46%,#640510 100%);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Source Han Sans SC",sans-serif;
+    overflow:hidden;color:#fff;user-select:none;
+  }
+  .stage{position:fixed;inset:0;overflow:hidden}
+
+  /* ---------- 背景：模糊铺满 + 完整海报居中 ---------- */
+  .bg-blur{
+    position:absolute;inset:-8%;
+    background:#7d0a12 url("bg.jpg") center/cover no-repeat;
+    filter:blur(46px) brightness(.72) saturate(1.25);
+    transform:scale(1.18);
+  }
+  .bg{
+    position:absolute;inset:0;
+    background:#98070a url("bg.jpg") center/contain no-repeat;
+    filter:saturate(1.03) brightness(.98);
+    /* 四条边都羽化，永远整图显示，绝不裁掉标题 */
+    -webkit-mask-image:
+      linear-gradient(180deg,transparent 0,#000 3.4%,#000 96.6%,transparent 100%),
+      linear-gradient(90deg,transparent 0,#000 5.5%,#000 94.5%,transparent 100%);
+    -webkit-mask-composite:source-in;
+    mask-image:
+      linear-gradient(180deg,transparent 0,#000 3.4%,#000 96.6%,transparent 100%),
+      linear-gradient(90deg,transparent 0,#000 5.5%,#000 94.5%,transparent 100%);
+    mask-composite:intersect;
+  }
+  .vignette{
+    position:absolute;inset:0;pointer-events:none;
+    background:
+      radial-gradient(120% 70% at 50% 8%,rgba(255,214,120,.08),transparent 60%),
+      radial-gradient(110% 105% at 50% 50%,transparent 55%,rgba(38,0,4,.42) 100%);
+  }
+
+  /* ---------- 星场（canvas 渲染的整片银河，520 颗可点星） ---------- */
+  #field{position:absolute;left:0;top:0;width:100%;height:100%;z-index:3;display:block}
+
+  /* ---------- 祝福卡片 ---------- */
+  #cards{position:absolute;inset:0;z-index:6;pointer-events:none}
+  .card{
+    position:absolute;width:min(392px,calc(100vw - 36px));
+    pointer-events:auto;
+    padding:22px 24px 20px;border-radius:18px;
+    background:linear-gradient(158deg,rgba(72,4,10,.94),rgba(38,2,6,.93));
+    border:1px solid rgba(255,205,120,.42);
+    box-shadow:0 0 0 1px rgba(255,255,255,.05) inset,0 18px 48px rgba(0,0,0,.55),0 0 44px rgba(255,150,50,.18);
+    backdrop-filter:blur(9px) saturate(1.2);
+    transform-origin:var(--ox) var(--oy);
+    animation:cardIn .46s cubic-bezier(.18,1.1,.3,1) both;
+  }
+  .card::before{
+    content:"";position:absolute;left:24px;right:24px;top:0;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,225,150,.85),transparent);
+  }
+  .card .role{font-size:11.5px;letter-spacing:.18em;color:#ffcf7a;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .card .role span{display:block;width:16px;height:1px;background:linear-gradient(90deg,#ffd68a,transparent)}
+  .card .name{font-size:14px;color:#fff4d8;font-weight:600;letter-spacing:.05em;margin-bottom:12px}
+  .card .txt{font-size:15.5px;line-height:1.92;color:#ffeede;text-align:justify;letter-spacing:.02em}
+  .card .tail{
+    margin-top:14px;padding-top:12px;border-top:1px dashed rgba(255,200,120,.24);
+    font-size:11px;color:rgba(255,225,190,.62);letter-spacing:.14em;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .card .close{
+    position:absolute;right:10px;top:8px;width:30px;height:30px;border:0;background:transparent;
+    color:rgba(255,220,180,.5);font-size:19px;line-height:1;cursor:pointer;border-radius:50%;
+  }
+  .card .close:hover{color:#ffd479;background:rgba(255,200,120,.1)}
+  @keyframes cardIn{from{opacity:0;transform:scale(.82) translateY(14px);filter:blur(6px)}to{opacity:1;transform:scale(1) translateY(0);filter:blur(0)}}
+  .card.out{animation:cardOut .28s ease forwards}
+  @keyframes cardOut{to{opacity:0;transform:scale(.92) translateY(8px);filter:blur(4px)}}
+
+  /* ---------- HUD ---------- */
+  .hint{
+    position:absolute;left:50%;bottom:88px;transform:translateX(-50%);z-index:7;
+    font-size:13px;letter-spacing:.3em;color:rgba(255,229,196,.85);
+    padding:10px 22px;border-radius:999px;
+    background:linear-gradient(180deg,rgba(90,6,12,.55),rgba(50,2,6,.55));
+    border:1px solid rgba(255,205,130,.28);
+    box-shadow:0 8px 26px rgba(0,0,0,.4);
+    animation:breathe 3.4s ease-in-out infinite;white-space:nowrap;
+    transition:opacity .5s;
+  }
+  @keyframes breathe{0%,100%{box-shadow:0 8px 26px rgba(0,0,0,.4),0 0 0 rgba(255,180,80,0)}50%{box-shadow:0 8px 30px rgba(0,0,0,.4),0 0 26px rgba(255,170,60,.35)}}
+  .hint.hide{opacity:0;pointer-events:none}
+
+  .finale{
+    position:absolute;left:50%;top:50%;z-index:7;transform:translate(-50%,-50%);
+    text-align:center;opacity:0;pointer-events:none;transition:opacity 1s;
+  }
+  .finale.on{opacity:1}
+  .finale .big{
+    font-size:clamp(20px,3.6vw,38px);letter-spacing:.2em;font-weight:700;
+    background:linear-gradient(180deg,#fff8dd,#ffcf6f 55%,#ff9c33);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 42px rgba(255,170,60,.55);
+  }
+  .finale .sub{margin-top:14px;font-size:12.5px;letter-spacing:.4em;color:rgba(255,230,200,.72)}
+
+  @media (max-width:520px){
+    .card{padding:18px 18px 16px;border-radius:16px}
+    .card .txt{font-size:14.5px;line-height:1.85}
+    .hint{font-size:11.5px;letter-spacing:.16em;padding:9px 15px;bottom:58px}
+    .card.sheet{animation:sheetIn .5s cubic-bezier(.16,1.05,.3,1) both;max-height:62vh;overflow-y:auto}
+  }
+  @keyframes sheetIn{from{opacity:0;transform:translateY(40px) scale(.96)}to{opacity:1;transform:none}}
+
+  /* ---------- 开场：一封竖版红帖，居中浮在星空之上 ---------- */
+  .letter{
+    position:fixed;inset:0;z-index:40;
+    display:flex;align-items:center;justify-content:center;
+    padding:3vh 2vw;
+    cursor:pointer;overflow:hidden;
+    background:radial-gradient(64% 58% at 50% 50%,rgba(16,0,2,.34),rgba(8,0,1,.5));
+    transition:opacity .95s ease, transform 1.15s ease;
+  }
+  .letter.gone{opacity:0;transform:scale(1.06);pointer-events:none}
+
+  /* 信纸=那张竖图本身，保持原比例，四周留出星空 */
+  .letter-panel{
+    position:relative;
+    width:min(92vw, 50vh);
+    aspect-ratio:1535 / 2732;
+    container-type:inline-size;
+    border-radius:8px;
+    background:#98070a url("letter.jpg") center/cover no-repeat;
+    box-shadow:
+      0 0 0 1px rgba(255,206,120,.34) inset,
+      0 0 0 7px rgba(70,2,6,.28),
+      0 30px 90px rgba(0,0,0,.62),
+      0 0 70px rgba(255,150,60,.20);
+    overflow:hidden;
+    animation:letterIn .95s cubic-bezier(.2,.9,.3,1) both;
+  }
+  @keyframes letterIn{from{transform:translateY(22px) scale(.985)}to{transform:none}}
+
+  .sheet{
+    position:absolute;inset:0;
+    padding:8% 9.5%;
+    overflow:auto;text-align:center;
+    scrollbar-width:none;
+    display:flex;flex-direction:column;justify-content:center;
+  }
+  .sheet::-webkit-scrollbar{display:none}
+
+  .crest{
+    display:flex;align-items:center;justify-content:center;gap:.6em;
+    font-size:clamp(8px,2.55cqw,14px);letter-spacing:.38em;
+    color:rgba(255,214,140,.8);margin-bottom:5%;
+  }
+  .crest::before,.crest::after{
+    content:"";width:2.6em;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,214,140,.7),transparent);
+  }
+
+  .sheet h1{
+    font-family:"KaiTi","STKaiti","Kaiti SC","Songti SC",serif;
+    font-size:clamp(17px,6.8cqw,36px);font-weight:400;letter-spacing:.14em;
+    background:linear-gradient(180deg,#fffaea,#ffdc86 55%,#f5c25a);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 12px rgba(60,0,0,.8));
+    margin:0 0 5%;
+  }
+
+  .sheet p{
+    font-family:"KaiTi","STKaiti","Kaiti SC","Songti SC",serif;
+    font-size:clamp(11px,3.95cqw,20px);line-height:1.92;letter-spacing:.02em;
+    text-align:justify;text-justify:inter-ideograph;
+    background:linear-gradient(180deg,#fff4d2,#ffda85 60%,#f3c25b);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 1px 8px rgba(48,0,0,.8));
+    margin-bottom:3.6%;
+  }
+  .sheet p.sign{text-align:right;margin-top:4.5%;margin-bottom:0;line-height:1.85}
+
+  .enter{
+    margin-top:6%;
+    font-size:clamp(8.5px,2.6cqw,14px);letter-spacing:.32em;
+    color:rgba(255,228,176,.85);
+    animation:breathe2 3s ease-in-out infinite;
+  }
+  @keyframes breathe2{0%,100%{opacity:.5}50%{opacity:1}}
+
+  /* 老浏览器兜底：没有容器查询就按视口算 */
+  @supports not (font-size:1cqw){
+    .sheet h1{font-size:clamp(17px,3.4vh,32px)}
+    .sheet p{font-size:clamp(11px,1.85vh,19px)}
+    .crest{font-size:clamp(8px,1.15vh,13px)}
+    .enter{font-size:clamp(8.5px,1.2vh,13px)}
+  }
+
+  /* 星页右下角：重读来信 */
+  .reopen{
+    position:absolute;right:18px;bottom:18px;z-index:30;
+    font-size:12px;letter-spacing:.2em;color:rgba(255,236,200,.92);
+    background:rgba(28,1,3,.66);border:1px solid rgba(255,205,125,.46);
+    box-shadow:0 8px 22px rgba(0,0,0,.42),0 0 18px rgba(255,170,70,.12);
+    backdrop-filter:blur(6px);
+    padding:9px 16px;border-radius:999px;cursor:pointer;
+    opacity:0;visibility:hidden;pointer-events:none;
+    transition:border-color .3s,color .3s,background .3s;
+    font-family:inherit;
+  }
+  .reopen.show{opacity:1;visibility:visible;pointer-events:auto}
+  .reopen:hover{color:#ffd479;border-color:rgba(255,200,120,.55)}
+
+  @media (max-width:620px){
+    .letter{padding:2.5vh 3vw}
+    .letter-panel{width:min(84vw,46vh)}
+    .sheet{padding:9% 10%}
+    .reopen{right:12px;bottom:12px;font-size:10.5px;padding:7px 12px}
+  }
+
+
+  .stamp{
+    position:absolute;right:7%;bottom:6%;
+    width:clamp(38px,16cqw,80px);aspect-ratio:1;border-radius:50%;
+    border:1.5px solid rgba(255,96,66,.6);
+    color:rgba(255,132,102,.82);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-size:clamp(6px,2.1cqw,11px);letter-spacing:.06em;line-height:1.5;
+    transform:rotate(-9deg);
+    box-shadow:0 0 0 3px rgba(255,96,66,.10) inset;
+    opacity:.8;pointer-events:none;
+    font-family:"KaiTi","STKaiti","Songti SC",serif;
+  }
+  .stamp b{font-weight:400;font-size:1.18em;letter-spacing:.04em}
+  .stamp i{font-style:normal;font-size:.76em;letter-spacing:.12em;opacity:.8;margin-top:1px}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="bg-blur"></div>
+  <div class="bg"></div>
+  <div class="vignette"></div>
+  <canvas id="field"></canvas>
+  <div id="cards"></div>
+
+  <div class="hint" id="hint">点击任意一颗星 · 点亮一份祝福</div>
+
+  <div class="finale" id="finale">
+    <div class="big">一百二十道星光，全部为你亮起</div>
+    <div class="sub">菏泽学院计算机学院 2027 考研 · 一战成硕</div>
+  </div>
+</div>
+
+<div class="letter" id="letter">
+  <div class="letter-panel">
+  <div class="sheet">
+    <div class="crest">菏泽学院 · 计算机学院</div>
+    <h1>亲爱的同学们：</h1>
+    <p>见字如面。寒冬岁末，考研在即。你们在图书馆与自习室之间穿行，把每一个公式、每一页笔记，都写成了通往梦想的阶梯。</p>
+    <p>临考在即，请带着从容走进考场：审题如调试，落笔如编码；遇到难题不必慌张，恰似排查一个程序漏洞，冷静拆解，终会柳暗花明。</p>
+    <p>愿你此去，笔下有神，心中有光；愿你合上笔盖的那一刻，有侠客收剑入鞘的骄傲。</p>
+    <p class="sign">计算机学院全体师生<br>祝你们旗开得胜，金榜题名！<br>我们在春天等你们的好消息。</p>
+    <div class="stamp"><b>计算机学院</b><i>2026 · 冬</i></div>
+    <div class="enter">点击任意处 · 走进星空</div>
+  </div>
+  </div>
+</div>
+  <button class="reopen" id="reopen">重读来信</button>
+
+<script>
+/* =======================================================
+   120 条祝福 —— 写的人各不相干，收的人只有你们
+   ======================================================= */
+const BLESSINGS = [
+  /* —— 老师与学院 —— */
+  {role:"辅导员", name:"王老师", text:"自习室的灯，学院留到最晚；你们的每一个志愿，我都记在心上。别怕偶尔崩溃，崩溃之后接着坐回去，这件事就成了。2027 的名单上，我要看到你的名字。"},
+  {role:"数据结构 · 主讲", name:"刘老师", text:"我讲过红黑树的平衡，也看过你们凌晨的坚持。人生的复杂度不是 O(1)，但你敲下的每一行代码、刷过的每一道真题，最后都会收敛成结果。"},
+  {role:"操作系统 · 主讲", name:"陈老师", text:"进程调度讲究优先级，但你别把自己一直设成最低。该睡就睡，恢复内存，才能跑得更远。你的 2027 一定会被调度到最好的时间片。"},
+  {role:"计算机组成原理 · 主讲", name:"孙老师", text:"数据通路再复杂，也只是一级一级往前推。你现在做的每一遍流水线，都是在给最后那条指令蓄势。CPI 能优化，人的耐力也能。"},
+  {role:"计算机网络 · 主讲", name:"赵老师", text:"丢包不可怕，重传就好。这一年你会有很多次“请求超时”，但只要 TCP 还在，你就一定会等到那个 ACK。上岸那天，记得回来看我。"},
+  {role:"高等数学 · 主讲", name:"李老师", text:"极限是逼近，不是一次到达。分数从 60 到 90，不是某一夜的爆发，是三百个夜晚的趋近。你已经在收敛了，别停。"},
+  {role:"英语老师", name:"大学英语", text:"从四级看不懂到考研阅读能猜对，这不是运气，是语感被你的坚持喂出来的。翻译那道题，记得写完。"},
+  {role:"政治老师", name:"马原", text:"近代史的时间线你已经背了七遍，别怀疑，考场上那道选择题会记得你。冲刺阶段少想结果，多想下一套题。"},
+  {role:"体育老师", name:"操场", text:"别一直坐着，起来跑两圈。身体是唯一不能重来的硬件，别在最贵的时候把它弄坏。"},
+  {role:"心理中心 · 老师", name:"学院", text:"焦虑不是病，是你太在意。哪天真的撑不住，来我办公室坐坐，不用预约。哭一场不丢人，哭完继续走才叫本事。"},
+  {role:"学院院长", name:"计算机学院", text:"学院为你们骄傲，不是因为你们一定会考上，而是因为你们在这个年纪，选了最难也最亮的一条路。学院永远是你们的后盾。"},
+  {role:"学院党委副书记", name:"学院", text:"你们这一届我送走过很多孩子，最舍不得的就是凌晨还在自习室的那几个。学院给你们留着热水和座位，剩下的路，你们自己走得很稳。"},
+  {role:"大创项目 · 指导老师", name:"实验室", text:"你那个跑了半年的项目，代码我看了，写得比很多研究生都干净。做研究这条路你走得通，先把这张卷子拿下。"},
+  {role:"目标院校 · 招生办", name:"老师", text:"每年我们这个专业报录比很吓人，但我见过更多看上去没机会、最后考进来的人。名单上还空着，先别想数字。"},
+  {role:"目标院校 · 学长", name:"在读", text:"我当年也是从菏泽出来的，没人带，自己摸。你比我少走很多弯路了。九月我在校门口接你。"},
+  {role:"目标院校 · 学姐", name:"研二", text:"工位下面有暖气，图书馆闭馆是十点半，食堂三楼的面很好吃。这些我都替你打听好了，你只管来。"},
+  {role:"初试监考老师", name:"考场", text:"我会在开考前说“请检查试卷是否有缺页”。你不用紧张，那天的你只需要把会的写完。"},
+  {role:"复试面试官", name:"某高校", text:"我面试过很多人，记得最牢的不是分最高的，是眼睛里有问题的那种。希望明年见到你。"},
+
+  /* —— 走过这条路的人 —— */
+  {role:"2023 级学长 · 已上岸", name:"中科大 计算机", text:"去年这个时候，我也在图书馆四楼靠窗那排。最想告诉你一句：别比进度，比完成度。别人的第三章不是你的敌人，你自己的错题才是。"},
+  {role:"学姐 · 保研", name:"西安电子科技大学", text:"保研和考研，都是把一段日子过得极其专注。你羡慕我不用考试，我羡慕你们敢赌一次。既然选了这条路，就赌到最后一秒。"},
+  {role:"学姐 · 二战上岸", name:"东北大学", text:"第一次差两分，我在出租屋哭了一整夜。第二年我没换学校，只换了作息。你比我聪明，别把自己吓住。"},
+  {role:"学长 · 二战上岸", name:"杭州电子科技大学", text:"第二年最难的不是数学，是别人问你在干什么。我学会了笑着说“在准备”。你也可以。"},
+  {role:"表哥 · 在读博士", name:"某 985", text:"读研不是终点，是换个地方继续熬。但值得。你会在那两年里发现，自己能扛住的东西比想象的多。"},
+  {role:"实验室师兄", name:"在跑实验", text:"我在跑一个 40 小时的训练，你在刷一套 3 小时的真题，共同点是都不能中途放弃。等你来读研，我把靠窗那台工位让给你。"},
+  {role:"你未来的导师", name:"某高校 计算机学院", text:"我今年还没见到你的简历，但你写的那几个项目里有一种不怕麻烦的劲儿。这种劲儿比绩点重要。明年九月，我希望在实验室门口见到你。"},
+  {role:"你未来的同门", name:"未来的师兄", text:"工位我已经帮你留好了，显示器是二手的但很亮。等你来了，我教你怎么跑通第一个分布式任务。前提是——你先来。"},
+  {role:"目标院校 · 实验室", name:"某课题组", text:"我们组每年留一个名额给肯干的人，不看本科出身。你要是来了，第一年就得跑数据，做好心理准备。"},
+
+  /* —— 宿舍、班级、同路的人 —— */
+  {role:"上铺的兄弟", name:"住了四年的室友", text:"夜里你翻身的动静我都听得见，台灯我替你关过三次。别的不说，考完那天火锅我请，你只管把 408 的卷子撕了给我看。"},
+  {role:"考研搭子", name:"隔壁床", text:"我们说好六点半互相拍醒，你迟到了 11 次，我迟到了 9 次，可我们从没缺席过一天。12 月那天，我们一起交卷，一起在考场外面笑。"},
+  {role:"隔壁宿舍", name:"窗户对面", text:"你们宿舍的灯总是最后一个熄，我在窗户对面看得见。别熬太狠，眼睛和颈椎都是要还的。"},
+  {role:"班长", name:"同班", text:"班里三十几个人，你是最不爱说话、来得最早的那个。我什么都不说，就在这儿给你加个油。"},
+  {role:"班级学委", name:"同班", text:"点名的时候我总替你答“到”，你在图书馆赶进度。这个秘密我们守了两年，考完记得请我吃饭。"},
+  {role:"学生会主席", name:"刚换届", text:"你把学生会的活干完就退了，说要专心考研。这个决定做得漂亮，现在就差一个漂亮的收尾。"},
+  {role:"球场上的兄弟", name:"后卫", text:"你三个月没来球场了，球衣我给你收着。等考完我们打一场全场，你想投几个就投几个。"},
+  {role:"你的对手", name:"同专业的研友", text:"我们比了一年分数，今天说句实话：你每多背一个知识点，我都替你高兴。我们是竞争，也是同类。考场再见，都别掉队。"},
+  {role:"占座的陌生人", name:"对面那位", text:"我连续三周坐你对面，你从没跟我说过话，但你走的时候会把我掉在地上的笔捡起来。祝我们都上岸。"},
+  {role:"隔壁自习室", name:"研友", text:"靠窗那排，谁先到就帮对方把桌子擦一下。这种默契不用多说，考场上见。"},
+  {role:"自习室前排那位", name:"不知道名字的同学", text:"我坐在你前面，听你翻书比谁都勤。我们没说过几句话，但你的背影一直在推着我。谢谢你，也祝你上岸。"},
+  {role:"线上自习室", name:"房主", text:"你连续打卡两百三十七天，是房间里最稳的一个。摄像头开着的时候，你从没偷懒。"},
+  {role:"打卡群群主", name:"考研群", text:"每天六点半你的“起床打卡”永远在前三。群里有三百多人，我看见你在坚持。"},
+
+  /* —— 校园里的人 —— */
+  {role:"图书馆四楼 · 管理员", name:"阿姨", text:"每天最后走的都是你们计算机的孩子。我锁门的时候看见你还在写，就多等了你十分钟。阿姨不懂考研，阿姨只知道：这么用功的孩子，该有个好结果。"},
+  {role:"图书馆馆长", name:"四楼", text:"借阅记录里你借了七十三本书，续借了十一次。这些数字我都看见了。图书馆为你们保留到闭馆。"},
+  {role:"食堂三楼 · 打菜师傅", name:"老张", text:"孩子，你总点最便宜那份，我每次多给你舀一勺肉。考完试回来说一声，我给你打满一整盘，不要钱。"},
+  {role:"宿管", name:"张阿姨", text:"熄灯以后你台灯还亮，我从门口走过去，没敲门。阿姨给你留着热水，别熬到三点，身体是革命的本钱。"},
+  {role:"校医院 · 大夫", name:"值班室", text:"低烧别硬扛，胃疼别拖。你这一年最怕的不是考试，是考前一周倒下。听我一句：该看就看。"},
+  {role:"校车司机", name:"一号线", text:"早上六点二十那班车，你总坐第二排靠窗。我特意等你那三十秒。孩子，前面还有很长一段路，坐稳。"},
+  {role:"校门口的保安", name:"夜班", text:"你晚上十一点回学校，我每次都给你开门。注意安全，早点睡。"},
+  {role:"快递驿站 · 小哥", name:"南门", text:"你买的那箱真题、那摞笔记本、那盒咖啡，都是我一趟趟送上去的。等你的录取通知书到，我亲自送上门。"},
+  {role:"外卖小哥", name:"常客", text:"你点的都是最便宜那份，备注“放门口别打电话”。我知道你在背书。祝你顺利。"},
+  {role:"打印店老板", name:"东门", text:"我给你印过三百多份卷子，你每次都说“双面，省纸”。这么节约又这么狠，老天不会亏待你。"},
+  {role:"便利店老板", name:"24 小时", text:"凌晨两点你进来买咖啡和面包，我认得你。灯我给你留着，什么时候来都行。"},
+  {role:"修电脑的师傅", name:"东门", text:"你那台老本子风扇我换过两次，还能撑。真不行了跟我说，我给你找台二手的，先顶过这个冬天。"},
+  {role:"网吧老板", name:"南门", text:"你在我这儿从来不打游戏，只打印论文和资料。收你半价。"},
+  {role:"理发店师傅", name:"学校旁边", text:"你每次都说“短一点，好打理”，我知道你要省时间。这次剪利索点，上岸了再来染个头发。"},
+  {role:"驾校教练", name:"科目二", text:"我倒库教过那么多人，你是最较真的一个，方向盘打几圈都要问清楚。较真的人不吃亏。"},
+  {role:"校门口的烤地瓜大爷", name:"西门", text:"冬天最冷那个晚上，你买了两个地瓜，说一个给室友。大爷记得你。考完那天，我多给你烤一个，烫手的。"},
+  {role:"校园里的猫", name:"图书馆门口那位", text:"喵。我每天蹲在你脚边等你给火腿肠，你背书我就睡觉。你摸我的时候手有点抖，别紧张，考场上没人比你更熟悉那些题。"},
+  {role:"室友的猫", name:"宿舍", text:"喵呜——我踩过你的书，你没生气。我知道你心软，所以你一定会好结果。"},
+  {role:"校园广播台", name:"傍晚六点", text:"我们放过点歌，也念过考研祝福。今晚这首，点给还在自习室没走的你。"},
+  {role:"校报编辑", name:"学生记者", text:"我想写一篇关于你们的稿子，标题起好了：《凌晨四点的图书馆》。等你上岸，给我一个采访机会。"},
+  {role:"迎新志愿者", name:"那年九月", text:"我拉着你的行李箱带你逛校园，你说这里的机房不错。四年过去，你把这个校园用到了极致。"},
+  {role:"军训教官", name:"那年九月", text:"站军姿的时候你晃过，我喊过你。但你站到了最后。这个习惯很好，一直保持到现在。"},
+  {role:"社团学妹", name:"大一", text:"学长，你带我们做第一个网页的时候说过：先把能跑的做出来，再做好看。你现在也在把自己跑起来。"},
+  {role:"计算机协会会长", name:"社团", text:"你以前在社团教新同学装系统，现在你在教自己坚持。都是硬功夫。"},
+  {role:"学弟学妹", name:"计算机学院", text:"学长/学姐，你会是我们最想复述的那个故事。有人说你二战、说你不聪明，请让我们用成绩单反驳。"},
+  {role:"邻居阿姨", name:"楼下", text:"你妈跟我在楼道里聊过你，说你考研究生。阿姨帮不上什么，就祝你顺顺利利。"},
+  {role:"校门口卖水果的", name:"小推车", text:"你每次买两个苹果，说一个当晚饭。孩子，别拿水果当饭，考完来我这拿一袋，不算钱。"},
+
+  /* —— 一起做过项目的人 —— */
+  {role:"ACM 队友", name:"集训队", text:"我们打过那么多场区域赛，最惊险的一次你在最后十分钟过了题。考研也是一场十个月的比赛，你擅长后程。"},
+  {role:"蓝桥杯队友", name:"省一", text:"那次你写完最后一版剪枝，说“能过”。结果真过了。你的判断一向准，这次也准。"},
+  {role:"大创队友", name:"同组", text:"答辩前一晚你改 PPT 改到三点，第二天讲得比谁都稳。你有那种把事做完的狠劲。"},
+  {role:"开源项目 maintainer", name:"GitHub", text:"你提的那个 PR 我合了，注释写得比母语是英文的人还清楚。这种认真会带你去很远的地方。"},
+  {role:"给你点 star 的网友", name:"GitHub", text:"你的项目只有 47 个 star，但每一个都是真的有人在用。我也是。"},
+  {role:"B 站 UP 主", name:"考研区", text:"你在评论区说“跟着你学完了整个 408”，其实我该谢谢你。这条评论我截了图，现在还贴在桌上。"},
+  {role:"知乎答主", name:"计算机考研", text:"有人问“双非能考上 985 吗”，我把你的私信写成了回答。你介意吗？我想让更多人知道可以。"},
+  {role:"网课里的老师", name:"隔着屏幕", text:"你看了我一整年，可能没听清我的口音，但你要记住我在第三十讲说过的话：坚持到进考场的人，已经赢了一半。"},
+  {role:"辅导班班主任", name:"线上", text:"你请过三次假，理由都是“状态不好”，我批了。但我更想说：状态是跑出来的，不是等出来的。明天照样六点半，行不行？"},
+  {role:"面试过的 HR", name:"实习", text:"技术面那轮你答得不快，但每个问题都答到了点上。如果以后读研需要实习，欢迎回来。"},
+  {role:"实习带你的人", name:"工程组", text:"你走的时候把代码注释补全了，还写了交接文档。这种人不常见，别改。"},
+
+  /* —— 家里 —— */
+  {role:"妈妈", name:"家里", text:"你打电话总说“挺好的”，妈听得出来你不好。不用给我争气，妈只盼你平平安安。真考不上也没事，家里永远给你留一双筷子。你要是考上了，妈去菏泽，亲眼看看你念书的地方。"},
+  {role:"爸爸", name:"家里", text:"爸不会说好听的。就一句：你从小认准的事，没有半途丢下的。钱的事你别管，书你只管读。"},
+  {role:"奶奶", name:"家里", text:"别老不吃饭。奶不懂你考的那个，奶就知道你从小念书要强。考完了回家，奶给你包饺子。"},
+  {role:"外婆", name:"家里", text:"天冷了记得添衣服，你妈说你又瘦了。外婆给你留了腊肉，等你回来。"},
+  {role:"弟弟", name:"初中", text:"哥/姐，我跟同学说我哥我姐要考研究生，他们都很羡慕。你别有压力，考不上我也觉得你最厉害。"},
+  {role:"妹妹", name:"小学", text:"哥哥/姐姐，我把你的书当枕头用了，对不起。你考第一，我把我的糖都给你。"},
+  {role:"高中班主任", name:"老家", text:"你高中就坐第一排，草稿纸写得密密麻麻。老师一直觉得你能成事，不是因为你聪明，是因为你不糊弄。"},
+  {role:"高中死党", name:"还在老家", text:"当年你在机房写第一个 Hello World 的时候说要改变世界，现在你要先改变一张成绩单。我信你，一直都信。"},
+
+  /* —— 桌上的东西 —— */
+  {role:"你的台灯", name:"宿舍", text:"我陪你亮过了四百多个夜晚。灯丝有点老化，但我还能撑到你考完。"},
+  {role:"你的键盘", name:"磨掉字的那把", text:"W、A、S、D 磨得最狠，空格键有点松。你敲下的每一份代码都不会白敲。"},
+  {role:"你的草稿纸", name:"一沓", text:"我被写满了矩阵、树的遍历和一遍遍的“别放弃”。写完我，再写一本。"},
+  {role:"你的错题本", name:"第三遍", text:"你在我身上划了又划。别人刷题，你刷我。这才是真正有效的复习。"},
+  {role:"你的保温杯", name:"掉了漆", text:"我一天被你拧开二十次。茶凉了就再泡，别喝冰的。"},
+  {role:"你的耳机", name:"降噪", text:"一开降噪，世界就只剩你和网课。这半年我是你最安静的朋友。"},
+  {role:"你的闹钟", name:"六点半", text:"我叫了你两年，你迟到了十一次。剩下这几个月，我希望你比我还准时。"},
+  {role:"你的自行车", name:"旧车", text:"从宿舍到图书馆一千一百米，我载了你无数趟。链条有点响，但从不掉链子。"},
+  {role:"那本 408 教材", name:"被翻烂了", text:"书页已经软了，边角卷起来。别人看到会以为你很刻苦，其实你只是把每一页都真的读懂了。"},
+  {role:"你的准考证", name:"黑白打印", text:"我上面写着你的名字和考场号。别弄丢我，那两天我比身份证还重要。"},
+  {role:"墙上的目标院校照片", name:"打印的 A4", text:"你每天抬头看我一眼。我知道那一眼是什么意思：还差一点，再撑一下。"},
+  {role:"倒计时日历", name:"只剩薄薄一叠", text:"你的倒计时从三百多天开始撕，现在只剩薄薄一叠。数字越小，你越稳。"},
+  {role:"你的计划表", name:"手写", text:"你在我身上写满了每天的任务，划掉了九成。剩下那一成，是你要在最后几个月补上的。"},
+  {role:"便签上的那句话", name:"你自己写的", text:"“我不聪明，但我能熬。”这是你自己写的，贴在显示器下面。别把它撕掉。"},
+  {role:"学校图书馆", name:"闭馆音乐", text:"我会在你最想再坐一会儿的时候响起。走吧，回去睡觉，明天还要来。"},
+  {role:"深夜的机房", name:"某台机器", text:"你的账号还留着，上次登录是三个月前。等你考完，回来把那个没跑通的项目跑通。"},
+
+  /* —— 时间与未来的自己 —— */
+  {role:"凌晨三点的你", name:"自己", text:"你已经答对了那么多道题，也错过那么多道。但你没有一次是在中途逃走的。这件事比分数重要得多。"},
+  {role:"2027 年 12 月的你", name:"坐在考场里", text:"翻开卷子，深呼吸。你知道自己准备了多久，也知道自己不是来试试的。写下去，一直写到最后一分钟。"},
+  {role:"2027 年 3 月 · 查分页面", name:"浏览器", text:"加载转了三秒，那三秒你会听见自己的心跳。然后你会看到一个让你坐在椅子上不动的数字。"},
+  {role:"拟录取公示", name:"网页", text:"我是一份会挂七天、然后消失的表格。你会在第三行看到自己的名字，然后一整天都读不进书。"},
+  {role:"录取 EMS 信封", name:"邮政", text:"我是牛皮纸的，贴着红色封条。我会在某个阳光很好的上午，被你妈抢过去拆开。"},
+  {role:"体检医生", name:"校医院", text:"空腹抽血别紧张，指标都正常。身体是你最贵的资产，记得睡够。"},
+  {role:"毕业照上的你", name:"正在被拍摄", text:"快门响的那一秒你会想起今天：图书馆的窗、自习室的灯、桌上那一小摞写满字的纸。然后你会觉得，都值。"},
+  {role:"三年后的你", name:"研究生", text:"你已经发了一篇论文，在组会上讲过自己的实验，也开始带本科生。回头看这一年，你会觉得它很值得。"},
+  {role:"十年后的你", name:"某个城市", text:"你已经不太记得 408 的具体公式，但你记得那年冬天的自己有多拼。那种人，一辈子都不会过得太差。"},
+
+  /* —— 天气、城市、母校 —— */
+  {role:"菏泽的早晨", name:"六点", text:"天还没亮，路灯下有霜。你裹着外套走向图书馆，脚步声在空街上很响。那一刻你已经在赢了。"},
+  {role:"冬夜的雪", name:"菏泽", text:"我会在你背书的时候落在窗上，让你抬头看一眼。你抬头的那一秒，是这一年少有的轻松。"},
+  {role:"校园的银杏", name:"秋天", text:"我落了一地黄叶，你在树下背英语作文。明年秋天你会在另一所学校看另一棵树，那棵树也会记得你。"},
+  {role:"菏泽学院", name:"母校", text:"我从一间教室长成一座校园，你们从一门口长成能扛事的人。无论你去哪所城市读研，记得回家的路。"},
+  {role:"计算机学院实验室", name:"那台旧机器", text:"给你留的那台还在，风扇有点响，但没坏。你什么时候回来写代码，它都认得你的账号。"},
+
+  /* —— 收尾 —— */
+  {role:"你自己", name:"站在这里", text:"没人比你更清楚这一年你付出了什么。所以别问能不能考上，你只需要在考场上，把属于你的分数拿回来。"},
+  {role:"这一整片银河", name:"所有的星光", text:"一百二十道星光都亮过之后，这颗星说最后一句：你已经把自己送到这里了。剩下的，去考场上拿。"}
+];
+
+/* =======================================================
+   星场引擎：canvas 上跑 520 颗祝福星 + 一层星尘
+   点掉的星星会消散，然后在画面别处重新亮起
+   ======================================================= */
+const field = document.getElementById('field');
+const fctx = field.getContext('2d');
+let FW = 0, FH = 0, FDPR = Math.min(window.devicePixelRatio || 1, 2);
+const N = BLESSINGS.length;
+const STAR_COUNT = 520;          // 全场星星数量
+let openCard = null;             // 当前打开的卡片（换位时避开）
+
+/* ---------- 预渲染精灵：一颗星只画一次，之后全是 drawImage ---------- */
+function makeSparkle(core1, core2, gr, gg, gb, rayA) {
+  const S = 128, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d'), h = S / 2;
+
+  const glow = g.createRadialGradient(h, h, 0, h, h, h - 2);
+  glow.addColorStop(0, `rgba(${gr},${gg},${gb},.34)`);
+  glow.addColorStop(.16, `rgba(${gr},${gg},${gb},.12)`);
+  glow.addColorStop(.44, `rgba(${gr},${gg},${gb},.02)`);
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, S, S);
+
+  const rayH = g.createLinearGradient(0, h, S, h);
+  rayH.addColorStop(0, 'rgba(255,246,214,0)');
+  rayH.addColorStop(.5, `rgba(255,246,214,${rayA})`);
+  rayH.addColorStop(1, 'rgba(255,246,214,0)');
+  g.fillStyle = rayH; g.fillRect(0, h - 1.3, S, 2.6);
+
+  const rayV = g.createLinearGradient(h, 0, h, S);
+  rayV.addColorStop(0, 'rgba(255,246,214,0)');
+  rayV.addColorStop(.5, `rgba(255,246,214,${rayA})`);
+  rayV.addColorStop(1, 'rgba(255,246,214,0)');
+  g.fillStyle = rayV; g.fillRect(h - 1.3, 0, 2.6, S);
+
+  g.save(); g.translate(h, h); g.rotate(Math.PI / 4);
+  const rayD = g.createLinearGradient(-h, 0, h, 0);
+  rayD.addColorStop(0, 'rgba(255,240,200,0)');
+  rayD.addColorStop(.5, `rgba(255,240,200,${rayA * .55})`);
+  rayD.addColorStop(1, 'rgba(255,240,200,0)');
+  g.fillStyle = rayD; g.fillRect(-h, -1, S, 2);
+  g.restore();
+
+  const core = g.createRadialGradient(h, h, 0, h, h, 18);
+  core.addColorStop(0, '#ffffff');
+  core.addColorStop(.42, core1);
+  core.addColorStop(.78, core2);
+  core.addColorStop(1, 'rgba(255,180,60,0)');
+  g.fillStyle = core;
+  g.beginPath(); g.arc(h, h, 18, 0, 6.2832); g.fill();
+  return c;
+}
+const SPR_WHITE = makeSparkle('#fff8e2', '#ffd98a', 255, 228, 160, .95);
+const SPR_WARM = makeSparkle('#ffeec0', '#ffb84d', 255, 190, 96, .85);
+const SPR_DUST = (() => {
+  const S = 16, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+  gr.addColorStop(0, 'rgba(255,248,224,1)');
+  gr.addColorStop(.42, 'rgba(255,224,150,.55)');
+  gr.addColorStop(1, 'rgba(255,200,110,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  return c;
+})();
+
+/* ---------- 祝福顺序：一轮之内不重复 ---------- */
+let queue = [];
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function refillQueue() { queue = shuffle([...Array(N).keys()]); }
+function nextBlessing() { if (!queue.length) refillQueue(); return queue.pop(); }
+refillQueue();
+
+/* ---------- 星与星尘 ---------- */
+const stars = [];
+const dust = [];
+
+function randSpot() {
+  let x, y;
+  if (Math.random() < .72) {
+    const t = Math.random();
+    x = 0.055 + t * .9;
+    y = 0.945 - t * .61;
+    x += (Math.random() - .5) * .09;
+    y += (Math.random() - .5) * .30;
+  } else {
+    x = 0.03 + Math.random() * .94;
+    y = 0.07 + Math.random() * .89;
+  }
+  return [Math.min(.972, Math.max(.028, x)) * FW, Math.min(.965, Math.max(.06, y)) * FH];
+}
+
+function newStar() {
+  const [x, y] = randSpot();
+  const roll = Math.random();
+  const s = {
+    x, y,
+    r: 7 + Math.random() * 8 + (roll > .92 ? 9 : 0),
+    alpha: .72 + Math.random() * .28,
+    vx: (Math.random() - .5) * 5,
+    vy: -(1.4 + Math.random() * 5.2),
+    ph: Math.random() * Math.PI * 2,
+    sp: .7 + Math.random() * 1.8,
+    warm: roll > .44 && roll < .82,
+    dim: roll < .26,
+    idx: nextBlessing(),
+    state: 'alive',
+    t: 0,
+    appearAt: 0
+  };
+  stars.push(s);
+  return s;
+}
+
+function recycle(s) {
+  const [x, y] = randSpot();
+  const roll = Math.random();
+  s.x = x; s.y = y;
+  s.r = 7 + Math.random() * 8 + (roll > .92 ? 9 : 0);
+  s.alpha = .72 + Math.random() * .28;
+  s.vx = (Math.random() - .5) * 5;
+  s.vy = -(1.4 + Math.random() * 5.2);
+  s.ph = Math.random() * Math.PI * 2;
+  s.sp = .7 + Math.random() * 1.8;
+  s.warm = roll > .44 && roll < .82;
+  s.dim = roll < .26;
+  s.idx = nextBlessing();
+  s.state = 'alive';
+  s.t = 0;
+  s.appearAt = performance.now();
+}
+
+function initField() {
+  FW = field.clientWidth; FH = field.clientHeight;
+  field.width = FW * FDPR; field.height = FH * FDPR;
+  fctx.setTransform(FDPR, 0, 0, FDPR, 0, 0);
+
+  dust.length = 0;
+  const n = Math.max(700, Math.round(FW * FH / 520));
+  for (let i = 0; i < n; i++) {
+    let x, y;
+    if (Math.random() < .7) {
+      const t = Math.random();
+      x = (0.05 + t * .92) * FW;
+      y = (0.95 - t * .62) * FH + (Math.random() - .5) * FH * .24;
+    } else {
+      x = Math.random() * FW; y = Math.random() * FH;
+    }
+    dust.push({
+      x, y,
+      r: .5 + Math.random() * 1.5,
+      a: .1 + Math.random() * .45,
+      vy: -(.4 + Math.random() * 2),
+      ph: Math.random() * 6.2832,
+      sp: .6 + Math.random() * 1.8
+    });
+  }
+}
+
+initField();
+for (let i = 0; i < STAR_COUNT; i++) {
+  const s = newStar();
+  s.appearAt = performance.now() - Math.random() * 2000;
+}
+
+/* ---------- 主循环 ---------- */
+let lastTS = 0;
+function frame(ts) {
+  const dt = Math.min(.05, (ts - lastTS) / 1000 || .016);
+  lastTS = ts;
+  fctx.clearRect(0, 0, FW, FH);
+
+  // 星尘
+  for (let i = 0; i < dust.length; i++) {
+    const d = dust[i];
+    d.y += d.vy * dt;
+    d.x -= d.vy * .16 * dt;
+    if (d.y < -8) { d.y = FH + 8; d.x = Math.random() * FW; }
+    if (d.x < -8) d.x = FW + 8;
+    const tw = .5 + .5 * Math.sin(ts * .001 * d.sp + d.ph);
+    fctx.globalAlpha = d.a * tw;
+    fctx.drawImage(SPR_DUST, d.x - d.r, d.y - d.r, d.r * 2, d.r * 2);
+  }
+
+  // 祝福星（叠加混合，才压得住背景里那些烤进去的金点）
+  fctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < stars.length; i++) {
+    const s = stars[i];
+
+    if (s.state === 'gone') {
+      if (ts - s.deadAt > s.delay) recycle(s);
+      continue;
+    }
+
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    if (s.y < -30) { s.y = FH + 30; s.x = Math.random() * FW; }
+    if (s.x < -30) s.x = FW + 30;
+    if (s.x > FW + 30) s.x = -30;
+
+    const tw = .62 + .38 * Math.sin(ts * .001 * s.sp + s.ph);
+    const sway = Math.sin(ts * .00035 * s.sp + s.ph) * 2.4;
+
+    if (s.state === 'alive') {
+      const ap = Math.min(1, (ts - s.appearAt) / 520);
+      const d = Math.min(64, s.r * 3.9 * (.62 + .38 * ap));
+      fctx.globalAlpha = (s.dim ? s.alpha * .62 : s.alpha) * tw * ap;
+      fctx.drawImage(s.warm ? SPR_WARM : SPR_WHITE, s.x - d / 2 + sway, s.y - d / 2, d, d);
+    } else {
+      // burst：放大 → 淡出 → 消失
+      s.t += dt;
+      const p = Math.min(1, s.t / .62);
+      const e = 1 - Math.pow(1 - p, 2.2);
+      const d = s.r * (3.9 + 11 * e);
+      fctx.globalAlpha = (1 - p) * .95;
+      fctx.drawImage(s.warm ? SPR_WARM : SPR_WHITE, s.x - d / 2, s.y - d / 2, d, d);
+      fctx.globalAlpha = (1 - p) * .55;
+      fctx.strokeStyle = `rgba(255,232,170,${(1 - p) * .9})`;
+      fctx.lineWidth = 1.6 * (1 - p) + .3;
+      fctx.beginPath();
+      fctx.arc(s.x, s.y, s.r * (2.6 + 22 * e), 0, 6.2832);
+      fctx.stroke();
+      if (p >= 1) { s.state = 'gone'; s.deadAt = ts; }
+    }
+  }
+
+  fctx.globalCompositeOperation = 'source-over';
+  fctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* 数字转中文，让收尾那句话和真实星数对得上 */
+function cnNum(n) {
+  const d = '零一二三四五六七八九';
+  if (n < 10) return d[n];
+  if (n < 20) return '十' + (n % 10 ? d[n % 10] : '');
+  if (n < 100) return d[(n / 10) | 0] + '十' + (n % 10 ? d[n % 10] : '');
+  const h = (n / 100) | 0, r = n % 100;
+  return d[h] + '百' + (r === 0 ? '' : (r < 10 ? '零' + d[r] : cnNum(r)));
+}
+document.querySelector('#finale .big').textContent = cnNum(N) + '道星光，全部为你亮起';
+
+/* =======================================================
+   点亮：星星放大消散，卡片展开，随后从别处回来
+   ======================================================= */
+const cardsBox = document.getElementById('cards');
+const hint = document.getElementById('hint');
+const finale = document.getElementById('finale');
+const readSet = new Set();
+let finaleShown = false;
+
+function closeCard() {
+  if (!openCard) return;
+  const c = openCard; openCard = null;
+  c.classList.add('out');
+  setTimeout(() => c.remove(), 300);
+}
+
+function galaxyFlash() {
+  if (finaleShown) return;
+  finaleShown = true;
+  finale.classList.add('on');
+  stars.forEach(s => { s.alpha = 1; s.dim = false; });
+  setTimeout(() => finale.classList.remove('on'), 6000);
+}
+
+function hideHint() {
+  if (!hint || !hint.parentNode) return;
+  hint.classList.add('hide');
+  hint.style.opacity = '0';
+  hint.style.pointerEvents = 'none';
+  setTimeout(() => { if (hint.parentNode) hint.parentNode.removeChild(hint); }, 700);
+}
+
+function ignite(s, px, py) {
+  if (!s || s.state !== 'alive') return;
+  hideHint();
+  s.state = 'burst';
+  s.t = 0;
+  s.delay = 420 + Math.random() * 820;
+  if (!readSet.has(s.idx)) {
+    readSet.add(s.idx);
+    if (readSet.size === N) setTimeout(galaxyFlash, 900);
+  }
+  showCard(BLESSINGS[s.idx], px, py, s.idx);
+}
+
+function hitStar(cx, cy) {
+  let best = null, bestD = 1e9;
+  for (let i = 0; i < stars.length; i++) {
+    const s = stars[i];
+    if (s.state !== 'alive') continue;
+    const dx = s.x - cx, dy = s.y - cy;
+    const d2 = dx * dx + dy * dy;
+    const rad = Math.max(22, s.r * 2.6);
+    if (d2 < rad * rad && d2 < bestD) { bestD = d2; best = s; }
+  }
+  return best;
+}
+
+field.addEventListener('click', e => {
+  const rect = field.getBoundingClientRect();
+  const s = hitStar(e.clientX - rect.left, e.clientY - rect.top);
+  if (s) ignite(s, e.clientX, e.clientY);
+  else closeCard();
+});
+
+let cursorT = 0;
+field.addEventListener('mousemove', e => {
+  const now = performance.now();
+  if (now - cursorT < 70) return;
+  cursorT = now;
+  const rect = field.getBoundingClientRect();
+  field.style.cursor = hitStar(e.clientX - rect.left, e.clientY - rect.top) ? 'pointer' : 'default';
+});
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+
+let rzTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(rzTimer);
+  rzTimer = setTimeout(() => {
+    const ow = FW || 1, oh = FH || 1;
+    initField();
+    // 星星按比例跟着重排，避免挤在角落
+    stars.forEach(s => { s.x = s.x / ow * FW; s.y = s.y / oh * FH; });
+    closeCard();
+  }, 200);
+});
+
+/* 预览用：地址后加 #s37 直接点亮一颗在场的星 */
+window.addEventListener('load', () => {
+  const m = /^#s(\d+)$/.exec(location.hash);
+  if (!m) return;
+  setTimeout(() => {
+    const alive = stars.filter(s => s.state === 'alive');
+    if (!alive.length) return;
+    const s = alive[(+m[1]) % alive.length];
+    ignite(s, s.x, s.y);
+  }, 700);
+});
+
+function showCard(item, x, y, idx) {
+  closeCard();
+
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.dataset.idx = idx;
+  el.innerHTML = `
+    <button class="close" aria-label="关闭">×</button>
+    <div class="role"><span></span>${item.role}</div>
+    <div class="name">${item.name}</div>
+    <div class="txt">${item.text}</div>
+    <div class="tail"><span>菏泽学院 · 计算机学院 2027</span><span>星光已点亮</span></div>
+  `;
+  el.querySelector('.close').addEventListener('click', e => { e.stopPropagation(); closeCard(); });
+  cardsBox.appendChild(el);
+
+  const vw = window.innerWidth, vh = window.innerHeight;
+  el.style.left = '0px'; el.style.top = '0px'; el.style.visibility = 'hidden';
+  const box = el.getBoundingClientRect();
+  const cw = box.width, ch = box.height;
+
+  if (vw < 620) {
+    el.classList.add('sheet');
+    el.style.width = 'auto';
+    el.style.left = '14px';
+    el.style.right = '14px';
+    const h2 = el.getBoundingClientRect().height;
+    el.style.top = Math.max(14, vh - h2 - 92) + 'px';
+    el.style.setProperty('--ox', '50%');
+    el.style.setProperty('--oy', '100%');
+  } else {
+    const left = Math.max(16, Math.min(vw - cw - 16, x - cw / 2));
+    let top = y + 58;
+    if (top + ch > vh - 104) top = y - ch - 58;
+    if (top < 16) top = Math.max(16, (vh - ch) / 2);
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+    el.style.setProperty('--ox', ((x - left) / cw * 100).toFixed(1) + '%');
+    el.style.setProperty('--oy', ((y - top) / ch * 100).toFixed(1) + '%');
+  }
+  el.style.visibility = '';
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = '';
+  openCard = el;
+}
+
+
+/* =======================================================
+   开场信件：点一下，信收起，星空亮起
+   ======================================================= */
+const letterEl = document.getElementById('letter');
+const reopenBtn = document.getElementById('reopen');
+
+function closeLetter() {
+  if (!letterEl || letterEl.classList.contains('gone')) return;
+  letterEl.classList.add('gone');
+  reopenBtn.classList.add('show');
+  setTimeout(() => { letterEl.style.display = 'none'; }, 1000);
+}
+
+function openLetter() {
+  if (!letterEl) return;
+  letterEl.style.display = '';
+  reopenBtn.classList.remove('show');
+  requestAnimationFrame(() => letterEl.classList.remove('gone'));
+}
+
+letterEl.addEventListener('click', closeLetter);
+if (location.hash === '#skip') setTimeout(closeLetter, 120);
+reopenBtn.addEventListener('click', e => { e.stopPropagation(); openLetter(); });
+document.addEventListener('keydown', e => {
+  if (letterEl.style.display === 'none') return;
+  if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') closeLetter();
+});
+
+</script>
+</body>
+</html>
