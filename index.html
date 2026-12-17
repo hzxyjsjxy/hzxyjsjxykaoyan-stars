@@ -24,6 +24,7 @@
   .bg{
     position:absolute;inset:0;
     background:#98070a url("bg.jpg") center/contain no-repeat;
+    z-index:1;
     filter:saturate(1.03) brightness(.98);
     /* 四条边都羽化，永远整图显示，绝不裁掉标题 */
     -webkit-mask-image:
@@ -40,6 +41,14 @@
     background:
       radial-gradient(120% 70% at 50% 8%,rgba(255,214,120,.08),transparent 60%),
       radial-gradient(110% 105% at 50% 50%,transparent 55%,rgba(38,0,4,.42) 100%);
+  }
+
+  /* ---------- 祥云底纹：小屏用来填满海报上下的空白 ---------- */
+  .bg-tex{
+    position:absolute;inset:0;z-index:0;
+    background:url("letter.jpg") center/cover no-repeat;
+    opacity:0;pointer-events:none;
+    filter:brightness(.62) saturate(1.25) blur(.5px);
   }
 
   /* ---------- 星场（canvas 渲染的整片银河，520 颗可点星） ---------- */
@@ -233,6 +242,17 @@
   .reopen:hover{color:#ffd479;border-color:rgba(255,200,120,.55)}
 
   @media (max-width:620px){
+    /* 竖屏没有横向空间，让海报像放映机打出来的一块，边缘化进红雾里 */
+    .bg-blur{filter:blur(24px) brightness(.52) saturate(1.35);transform:scale(1.25)}
+    .bg-tex{opacity:.62}
+    .bg{
+      -webkit-mask-image:
+        linear-gradient(180deg,transparent 0,#000 11%,#000 89%,transparent 100%),
+        linear-gradient(90deg,transparent 0,#000 3%,#000 97%,transparent 100%);
+      mask-image:
+        linear-gradient(180deg,transparent 0,#000 11%,#000 89%,transparent 100%),
+        linear-gradient(90deg,transparent 0,#000 3%,#000 97%,transparent 100%);
+    }
     .letter{padding:2.5vh 3vw}
     .letter-panel{width:min(84vw,46vh)}
     .sheet{padding:9% 10%}
@@ -259,6 +279,7 @@
 <body>
 <div class="stage">
   <div class="bg-blur"></div>
+  <div class="bg-tex"></div>
   <div class="bg"></div>
   <div class="vignette"></div>
   <canvas id="field"></canvas>
@@ -514,18 +535,25 @@ const stars = [];
 const dust = [];
 
 function randSpot() {
+  const portrait = FH > FW * 1.05;
   let x, y;
-  if (Math.random() < .72) {
+  if (portrait) {
+    // 竖屏：整屏均匀铺开，中部略密，避免排成一条斜线
+    x = Math.random();
+    y = Math.random();
+    if (Math.random() < .34) y = .5 + (Math.random() - .5) * .6;
+  } else if (Math.random() < .55) {
+    // 横屏：跟画面里的金色星带同向，但抖得更开
     const t = Math.random();
-    x = 0.055 + t * .9;
-    y = 0.945 - t * .61;
-    x += (Math.random() - .5) * .09;
-    y += (Math.random() - .5) * .30;
+    x = 0.04 + t * .92;
+    y = 0.95 - t * .62;
+    x += (Math.random() - .5) * .16;
+    y += (Math.random() - .5) * .46;
   } else {
-    x = 0.03 + Math.random() * .94;
-    y = 0.07 + Math.random() * .89;
+    x = Math.random();
+    y = Math.random();
   }
-  return [Math.min(.972, Math.max(.028, x)) * FW, Math.min(.965, Math.max(.06, y)) * FH];
+  return [Math.min(.975, Math.max(.025, x)) * FW, Math.min(.97, Math.max(.03, y)) * FH];
 }
 
 function newStar() {
@@ -533,7 +561,7 @@ function newStar() {
   const roll = Math.random();
   const s = {
     x, y,
-    r: 7 + Math.random() * 8 + (roll > .92 ? 9 : 0),
+    r: (7 + Math.random() * 8 + (roll > .92 ? 9 : 0)) * (FW < 620 ? .74 : 1),
     alpha: .72 + Math.random() * .28,
     vx: (Math.random() - .5) * 5,
     vy: -(1.4 + Math.random() * 5.2),
@@ -554,7 +582,7 @@ function recycle(s) {
   const [x, y] = randSpot();
   const roll = Math.random();
   s.x = x; s.y = y;
-  s.r = 7 + Math.random() * 8 + (roll > .92 ? 9 : 0);
+  s.r = (7 + Math.random() * 8 + (roll > .92 ? 9 : 0)) * (FW < 620 ? .74 : 1);
   s.alpha = .72 + Math.random() * .28;
   s.vx = (Math.random() - .5) * 5;
   s.vy = -(1.4 + Math.random() * 5.2);
@@ -641,7 +669,7 @@ function frame(ts) {
 
     if (s.state === 'alive') {
       const ap = Math.min(1, (ts - s.appearAt) / 520);
-      const d = Math.min(64, s.r * 3.9 * (.62 + .38 * ap));
+      const d = Math.min(FW < 620 ? 44 : 64, s.r * 3.9 * (.62 + .38 * ap));
       fctx.globalAlpha = (s.dim ? s.alpha * .62 : s.alpha) * tw * ap;
       fctx.drawImage(s.warm ? SPR_WARM : SPR_WHITE, s.x - d / 2 + sway, s.y - d / 2, d, d);
     } else {
